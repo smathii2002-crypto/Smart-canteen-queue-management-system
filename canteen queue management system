@@ -1,0 +1,247 @@
+
+#include <stdio.h>
+#include <string.h>
+
+#define MAX 50
+
+// Structure 1
+struct Food {
+    int id;
+    char name[30];
+    float price;
+};
+
+// Union
+union Payment {
+    float cash;
+    char upi[30];
+};
+
+// Structure 2
+struct Order {
+    int token;
+    char name[30];
+    int foodId, quantity;
+    float bill;
+    union Payment payment;
+    int paymentType;
+};
+
+// Global variables
+struct Food menu[5] = {
+    {1, "Dosa", 30},
+    {2, "Idly", 20},
+    {3, "Poori", 40},
+    {4, "Meals", 70},
+    {5, "Juice", 25}
+};
+
+struct Order orders[MAX];
+
+int orderCount = 0;
+extern float taxRate;
+float taxRate = 5.0;
+
+// MEMBER 1: FOOD MANAGEMENT
+void displayMenu() {
+    register int i;
+
+    printf("\n----- FOOD MENU -----\n");
+
+    for (i = 0; i < 5; i++) {
+        printf("%d. %s - Rs. %.2f\n",
+        menu[i].id, menu[i].name, menu[i].price);
+    }
+}
+
+// MEMBER 2: ORDER MANAGEMENT
+void placeOrder() {
+    static int token = 100;
+    auto int choice;
+
+    struct Order *o;
+
+    if (orderCount >= MAX) {
+        printf("Order limit reached!\n");
+        return;
+    }
+
+    o = &orders[orderCount];
+
+    printf("\nEnter student name: ");
+    scanf(" %29[^\n]", o->name);
+
+    displayMenu();
+
+    printf("\nEnter food ID: ");
+    scanf("%d", &choice);
+
+    if (choice < 1 || choice > 5) {
+        printf("Invalid food ID!\n");
+        return;
+    }
+
+    o->foodId = choice;
+
+    printf("Enter quantity: ");
+    scanf("%d", &o->quantity);
+
+    if (o->quantity <= 0) {
+        printf("Invalid quantity!\n");
+        return;
+    }
+
+    o->token = token++;
+
+    // MEMBER 3: BILLING
+    o->bill = menu[choice - 1].price * o->quantity;
+
+    o->bill += o->bill * taxRate / 100;
+
+    printf("\n1. Cash\n2. UPI\n");
+    printf("Enter payment choice: ");
+    scanf("%d", &o->paymentType);
+
+    if (o->paymentType == 1) {
+        printf("Enter cash amount: ");
+        scanf("%f", &o->payment.cash);
+
+        if (o->payment.cash < o->bill) {
+            printf("Insufficient cash! Order cancelled.\n");
+            token--;
+            return;
+        }
+    }
+    else if (o->paymentType == 2) {
+        printf("Enter UPI reference: ");
+        scanf("%29s", o->payment.upi);
+    }
+    else {
+        printf("Invalid payment choice!\n");
+        token--;
+        return;
+    }
+
+    // Save order in file
+    FILE *fp = fopen("orders.txt", "a");
+
+    if (fp != NULL) {
+        fprintf(fp, "Token: %d | Name: %s | Food: %s | Quantity: %d | Bill: %.2f\n",
+        o->token, o->name, menu[choice - 1].name,
+        o->quantity, o->bill);
+
+        fclose(fp);
+    }
+
+    orderCount++;
+
+    printf("\n----- ORDER SUCCESSFUL -----\n");
+    printf("Student Name: %s\n", o->name);
+    printf("Token Number: %d\n", o->token);
+    printf("Total Bill: Rs. %.2f\n", o->bill);
+}
+
+// MEMBER 4: QUEUE MANAGEMENT
+void displayQueue() {
+    int i;
+
+    printf("\n----- CURRENT QUEUE -----\n");
+
+    if (orderCount == 0) {
+        printf("No orders available!\n");
+        return;
+    }
+
+    for (i = 0; i < orderCount; i++) {
+        printf("Token: %d | Student: %s | Waiting Time: %d minutes\n",
+        orders[i].token, orders[i].name, (i + 1) * 5);
+    }
+}
+
+// Search token
+void searchToken() {
+    int token, i;
+
+    printf("Enter token number: ");
+    scanf("%d", &token);
+
+    for (i = 0; i < orderCount; i++) {
+        if (orders[i].token == token) {
+            printf("Order found!\n");
+            printf("Student: %s\n", orders[i].name);
+            printf("Bill: Rs. %.2f\n", orders[i].bill);
+            return;
+        }
+    }
+
+    printf("Token not found!\n");
+}
+
+// Sales report
+void salesReport() {
+    int i;
+    float total = 0;
+
+    for (i = 0; i < orderCount; i++) {
+        total += orders[i].bill;
+    }
+
+    printf("\nTotal Orders: %d\n", orderCount);
+    printf("Total Sales: Rs. %.2f\n", total);
+}
+
+// Order history
+void orderHistory() {
+    char line[200];
+
+    FILE *fp = fopen("orders.txt", "r");
+
+    if (fp == NULL) {
+        printf("No previous orders!\n");
+        return;
+    }
+
+    printf("\n----- ORDER HISTORY -----\n");
+
+    while (fgets(line, sizeof(line), fp)) {
+        printf("%s", line);
+    }
+
+    fclose(fp);
+}
+
+// MAIN MENU
+int main() {
+    int choice;
+
+    do {
+        printf("\n==============================\n");
+        printf(" SMART CANTEEN QUEUE SYSTEM\n");
+        printf("==============================\n");
+
+        printf("\n1. Display Food Menu");
+        printf("\n2. Place Order");
+        printf("\n3. Display Queue");
+        printf("\n4. Search Token");
+        printf("\n5. Sales Report");
+        printf("\n6. Order History");
+        printf("\n7. Exit");
+
+        printf("\n\nEnter your choice: ");
+        scanf("%d", &choice);
+
+        switch (choice) {
+            case 1: displayMenu(); break;
+            case 2: placeOrder(); break;
+            case 3: displayQueue(); break;
+            case 4: searchToken(); break;
+            case 5: salesReport(); break;
+            case 6: orderHistory(); break;
+            case 7: printf("Thank you!\n"); break;
+            default: printf("Invalid choice!\n");
+        }
+
+    } while (choice != 7);
+
+    return 0;
+}
